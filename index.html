@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌸 Анализатор «Сведения об ОО»</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --bg: #fff0f5;
+    --card: #ffffff;
+    --pink: #ffb6c1;
+    --accent: #ff69b4;
+    --soft-pink: #ffe4e1;
+    --text: #5a4a50;
+    --shadow: 0 8px 20px rgba(255, 182, 193, 0.25);
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: linear-gradient(135deg, #fff0f5 0%, #ffe4e1 100%);
+    color: var(--text);
+    margin: 0; padding: 20px; min-height: 100vh;
+  }
+  .container { max-width: 950px; margin: 0 auto; }
+  h1 {
+    text-align: center; color: var(--accent);
+    font-weight: 300; font-size: 2.2rem; margin-bottom: 10px;
+  }
+  .subtitle {
+    text-align: center; color: #a07080;
+    margin-top: -10px; margin-bottom: 25px; font-size: 0.95rem;
+  }
+  .card {
+    background: var(--card); border-radius: 20px;
+    padding: 25px; margin-bottom: 20px;
+    box-shadow: var(--shadow);
+    border: 1px solid rgba(255, 182, 193, 0.3);
+    transition: transform 0.2s;
+  }
+  .card:hover { transform: translateY(-2px); }
+  .card h3 { margin-top: 0; color: var(--accent); font-weight: 500; }
+  
+  .input-group {
+    display: flex; gap: 10px; margin-bottom: 10px;
+    align-items: center;
+  }
+  input[type="url"], input[type="text"] {
+    flex: 1; padding: 12px 15px;
+    border: 2px solid var(--soft-pink);
+    border-radius: 12px; font-size: 1rem;
+    outline: none; transition: border 0.3s;
+    font-family: inherit;
+  }
+  input:focus { border-color: var(--pink); }
+  
+  .btn {
+    padding: 12px 24px; border: none;
+    border-radius: 12px; font-size: 1rem;
+    cursor: pointer; font-weight: 600;
+    transition: all 0.3s;
+  }
+  .btn-primary {
+    background: var(--pink); color: white;
+    width: 100%; margin-top: 15px;
+    box-shadow: 0 4px 10px rgba(255, 182, 193, 0.4);
+    font-size: 1.1rem; padding: 15px;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--accent); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-secondary {
+    background: var(--soft-pink); color: var(--accent);
+    border: 1px solid var(--pink);
+  }
+  .btn-secondary:hover { background: #ffd1dc; }
+  
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  
+  .results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 15px;
+  }
+  .result-card {
+    background: #fffafa;
+    border-left: 5px solid var(--pink);
+    padding: 18px; border-radius: 15px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.04);
+  }
+  .result-card.found { border-left-color: var(--accent); }
+  .result-card.not-found { border-left-color: #ddd; opacity: 0.85; }
+  .result-card.error { border-left-color: #ff9999; }
+  
+  .badge {
+    display: inline-block;
+    padding: 4px 12px; border-radius: 20px;
+    font-size: 0.8rem; font-weight: bold;
+    margin: 5px 0;
+  }
+  .badge-yes { background: var(--soft-pink); color: #d14d72; }
+  .badge-no { background: #f0f0f0; color: #888; }
+  .badge-error { background: #ffe5e5; color: #c44; }
+  
+  .compliance-bar {
+    height: 10px; background: #f0f0f0;
+    border-radius: 10px; margin-top: 10px;
+    overflow: hidden;
+  }
+  .compliance-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--pink), var(--accent));
+    border-radius: 10px;
+    transition: width 1.2s ease-in-out;
+  }
+  
+  .sections-list {
+    margin-top: 10px; font-size: 0.85rem;
+    max-height: 180px; overflow-y: auto;
+    padding-right: 5px;
+  }
+  .sections-list div {
+    padding: 3px 0;
+    border-bottom: 1px dashed #ffe4e1;
+  }
+  .sections-list div:last-child { border-bottom: none; }
+  .sec-yes { color: #2a8a5a; }
+  .sec-no { color: #aaa; }
+  .sec-yes::before { content: "✓ "; font-weight: bold; }
+  .sec-no::before { content: "✗ "; }
+  
+  .chart-container { position: relative; height: 320px; margin-top: 15px; }
+  .hidden { display: none !important; }
+  
+  .hint {
+    background: #fff5f8;
+    border-left: 3px solid var(--pink);
+    padding: 10px 15px; border-radius: 8px;
+    font-size: 0.88rem; color: #8a6070;
+    margin: 10px 0;
+  }
+  
+  .warning {
+    background: #fff3cd;
+    border-left: 3px solid #ffc107;
+    padding: 10px 15px; border-radius: 8px;
+    font-size: 0.88rem; color: #856404;
+    margin: 10px 0;
+  }
+  
+  .progress-log {
+    background: #fff5f8;
+    border-radius: 10px;
+    padding: 12px 15px;
+    font-size: 0.85rem;
+    color: #8a6070;
+    max-height: 200px;
+    overflow-y: auto;
+    margin-top: 10px;
+    font-family: 'Consolas', monospace;
+  }
+  .progress-log div { padding: 2px 0; }
+  .log-ok { color: #2a8a5a; }
+  .log-err { color: #c44; }
+  .log-info { color: #a07080; }
+  .log-warn { color: #856404; }
+  
+  .proxy-test {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 10px;
+    margin: 10px 0;
+    font-size: 0.85rem;
+  }
+  .proxy-status {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    margin-left: 5px;
+  }
+  .proxy-ok { background: #d4edda; color: #155724; }
+  .proxy-fail { background: #f8d7da; color: #721c24; }
+  
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+  }
+  .summary-item {
+    background: var(--soft-pink);
+    padding: 15px; border-radius: 12px;
+    text-align: center;
+  }
+  .summary-item .num {
+    font-size: 2rem; color: var(--accent);
+    font-weight: bold;
+  }
+  .summary-item .label { font-size: 0.9rem; }
+  
+  @media (max-width: 600px) {
+    h1 { font-size: 1.6rem; }
+    .card { padding: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🎀 Анализатор «Сведения об ОО»</h1>
+  <p class="subtitle">Автоматический поиск и анализ страницы «Сведения об образовательной организации»</p>
+
+  <div class="card">
+    <h3>🔧 Диагностика CORS-прокси</h3>
+    <div class="warning">
+      ⚠️ Если анализ не работает, возможно прокси заблокированы в вашей сети. 
+      Нажмите кнопку ниже, чтобы проверить доступность прокси.
+    </div>
+    <button class="btn btn-secondary" onclick="testProxies()">🔍 Проверить прокси</button>
+    <div id="proxy-results" class="proxy-test hidden"></div>
+  </div>
+
+  <div class="card">
+    <h3>🔗 Введите ссылки на главные страницы сайтов</h3>
+    <div class="hint">
+      💡 Анализатор сам найдёт на сайте раздел «Сведения об образовательной организации» 
+      и проверит наличие 13 обязательных подразделов по требованиям Рособрнадзора.
+    </div>
+    <div id="inputs">
+      <div class="input-group">
+        <input type="url" placeholder="https://tspk.org" class="url-input" value="https://tspk.org">
+      </div>
+      <div class="input-group">
+        <input type="url" placeholder="https://school1.ru" class="url-input">
+      </div>
+      <div class="input-group">
+        <input type="url" placeholder="https://college.edu.ru" class="url-input">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="addInput()">+ Добавить сайт</button>
+      <button class="btn btn-secondary" onclick="removeInput()">− Убрать</button>
+    </div>
+    <button id="analyze-btn" class="btn btn-primary" onclick="startAnalysis()">🔍 Анализировать сайты</button>
+    <div id="progress" class="progress-log hidden"></div>
+  </div>
+
+  <div id="results-section" class="hidden">
+    <div class="card">
+      <h3>📋 Результаты анализа</h3>
+      <div id="results-grid" class="results-grid"></div>
+    </div>
+    <div class="card">
+      <h3>📊 Соответствие требованиям (13 обязательных разделов)</h3>
+      <div class="chart-container">
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3>📈 Сводная статистика</h3>
+      <div id="summary" class="summary-grid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const REQUIRED_SECTIONS = [
+  { key: 'Основные сведения', patterns: ['основные сведения'] },
+  { key: 'Структура и органы управления', patterns: ['структура и орган', 'структура и органы управления'] },
+  { key: 'Документы', patterns: ['документы'] },
+  { key: 'Образование', patterns: ['образование'] },
+  { key: 'Образовательные стандарты', patterns: ['образовательные стандарты', 'образовательные стандарты и требования'] },
+  { key: 'Руководство. Педагогический состав', patterns: ['руководство', 'педагогическ', 'научно-педагогическ'] },
+  { key: 'Материально-техническое обеспечение', patterns: ['материально-техническ', 'материально техническ'] },
+  { key: 'Стипендии и меры поддержки', patterns: ['стипендии', 'меры поддержки'] },
+  { key: 'Платные образовательные услуги', patterns: ['платные образовательные', 'платные услуги'] },
+  { key: 'Финансово-хозяйственная деятельность', patterns: ['финансово-хозяйственн', 'финансово хозяйственн'] },
+  { key: 'Вакантные места', patterns: ['вакантные места'] },
+  { key: 'Доступная среда', patterns: ['доступная среда'] },
+  { key: 'Международное сотрудничество', patterns: ['международное сотрудничество', 'международн'] }
+];
+
+// Расширенный список CORS-прокси
+const PROXIES = [
+  { name: 'allorigins', fn: url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}` },
+  { name: 'corsproxy.io', fn: url => `https://corsproxy.io/?${encodeURIComponent(url)}` },
+  { name: 'codetabs', fn: url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}` },
+  { name: 'thingproxy', fn: url => `https://thingproxy.freeboard.io/fetch/${url}` },
+  { name: 'cors.sh', fn: url => `https://proxy.cors.sh/${url}` },
+  { name: 'crossorigin', fn: url => `https://crossorigin.me/${url}` },
+  { name: 'yacdn', fn: url => `https://api.yacdn.org/proxy/${url}` },
+  { name: 'proxyserver', fn: url => `https://proxyserver.com/proxy?url=${encodeURIComponent(url)}` },
+  { name: 'google-cache', fn: url => `https://webcache.googleusercontent.com/search?q=cache:${encodeURIComponent(url)}` }
+];
+
+let chartInstance = null;
+let workingProxies = [];
+
+function addInput() {
+  const c = document.getElementById('inputs');
+  if (c.children.length >= 6) return alert('Максимум 6 сайтов!');
+  const div = document.createElement('div');
+  div.className = 'input-group';
+  div.innerHTML = '<input type="url" placeholder="https://example.ru" class="url-input">';
+  c.appendChild(div);
+}
+function removeInput() {
+  const c = document.getElementById('inputs');
+  if (c.children.length <= 3) return alert('Минимум 3 сайта!');
+  c.removeChild(c.lastChild);
+}
+
+function log(msg, type = 'info') {
+  const p = document.getElementById('progress');
+  p.classList.remove('hidden');
+  const div = document.createElement('div');
+  div.className = 'log-' + type;
+  const time = new Date().toLocaleTimeString();
+  div.textContent = `[${time}] ${msg}`;
+  p.appendChild(div);
+  p.scrollTop = p.scrollHeight;
+}
+
+// Тестирование прокси
+async function testProxies() {
+  const resultsDiv = document.getElementById('proxy-results');
+  resultsDiv.classList.remove('hidden');
+  resultsDiv.innerHTML = '<strong>Проверяем доступность прокси...</strong><br>';
+  workingProxies = [];
+  
+  const testUrl = 'https://tspk.org';
+  
+  for (const proxy of PROXIES) {
+    try {
+      const proxyUrl = proxy.fn(testUrl);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      
+      const res = await fetch(proxyUrl, { 
+        signal: controller.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0' }
+      });
+      clearTimeout(timeoutId);
+      
+      if (res.ok) {
+        const text = await res.text();
+        if (text && text.length > 100) {
+          workingProxies.push(proxy);
+          resultsDiv.innerHTML += `<div>✓ <b>${proxy.name}</b> <span class="proxy-status proxy-ok">Работает</span> (${text.length} байт)</div>`;
+        } else {
+          resultsDiv.innerHTML += `<div>✗ <b>${proxy.name}</b> <span class="proxy-status proxy-fail">Пустой ответ</span></div>`;
+        }
+      } else {
+        resultsDiv.innerHTML += `<div>✗ <b>${proxy.name}</b> <span class="proxy-status proxy-fail">HTTP ${res.status}</span></div>`;
+      }
+    } catch (e) {
+      resultsDiv.innerHTML += `<div>✗ <b>${proxy.name}</b> <span class="proxy-status proxy-fail">${e.name === 'AbortError' ? 'Таймаут' : 'Ошибка'}</span></div>`;
+    }
+  }
+  
+  if (workingProxies.length === 0) {
+    resultsDiv.innerHTML += '<br><strong style="color:#c44;">⚠️ Все прокси заблокированы в вашей сети!</strong><br>';
+    resultsDiv.innerHTML += 'Попробуйте:<br>';
+    resultsDiv.innerHTML += '1. Использовать мобильный интернет (раздать Wi-Fi с телефона)<br>';
+    resultsDiv.innerHTML += '2. Установить расширение браузера "CORS Unblock" или "Allow CORS"<br>';
+    resultsDiv.innerHTML += '3. Открыть файл через другой браузер (Chrome/Firefox/Edge)';
+  } else {
+    resultsDiv.innerHTML += `<br><strong style="color:#2a8a5a;">✓ Найдено рабочих прокси: ${workingProxies.length}</strong>`;
+  }
+}
+
+// Загрузка HTML через рабочие прокси
+async function fetchHTML(url) {
+  if (workingProxies.length === 0) {
+    // Если прокси не тестировались, пробуем все
+    for (const proxy of PROXIES) {
+      try {
+        const proxyUrl = proxy.fn(url);
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+        
+        const res = await fetch(proxyUrl, { 
+          signal: controller.signal,
+          headers: { 'User-Agent': 'Mozilla/5.0' }
+        });
+        clearTimeout(timeoutId);
+        
+        if (res.ok) {
+          const text = await res.text();
+          if (text && text.length > 100) return text;
+        }
+      } catch (e) {
+        continue;
+      }
+    }
+    throw new Error('Все прокси недоступны');
+  }
+  
+  // Используем только рабочие прокси
+  for (const proxy of workingProxies) {
+    try {
+      const proxyUrl = proxy.fn(url);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      
+      const res = await fetch(proxyUrl, { 
+        signal: controller.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0' }
+      });
+      clearTimeout(timeoutId);
+      
+      if (res.ok) {
+        const text = await res.text();
+        if (text && text.length > 100) return text;
+      }
+    } catch (e) {
+      continue;
+    }
+  }
+  throw new Error('Рабочие прокси не отвечают');
+}
+
+function findSvedenLink(html, baseUrl) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, 'text/html');
+  const links = doc.querySelectorAll('a[href]');
+  
+  const textPatterns = [
+    'сведения об образовательной организации',
+    'сведения об образовательной',
+    'сведения о организации',
+    'сведения'
+  ];
+  const hrefPatterns = ['sveden', '/sveden', 'about', 'information'];
+  
+  let bestMatch = null;
+  let bestScore = 0;
+  
+  for (const link of links) {
+    const href = link.getAttribute('href') || '';
+    const text = (link.textContent || '').toLowerCase().trim();
+    const hrefLower = href.toLowerCase();
+    
+    if (!href || href === '#' || href.startsWith('javascript:')) continue;
+    
+    let score = 0;
+    
+    for (const p of textPatterns) {
+      if (text.includes(p)) {
+        score += 10;
+        if (text.includes('сведения об образовательной')) score += 5;
+        break;
+      }
+    }
+    
+    for (const p of hrefPatterns) {
+      if (hrefLower.includes(p)) {
+        score += 3;
+        if (hrefLower.includes('sveden')) score += 5;
+        break;
+      }
+    }
+    
+    if (score > bestScore) {
+      bestScore = score;
+      try {
+        bestMatch = new URL(href, baseUrl).href;
+      } catch (e) {}
+    }
+  }
+  
+  return bestScore >= 5 ? bestMatch : null;
+}
+
+function checkSections(html) {
+  const text = html.toLowerCase();
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, 'text/html');
+  
+  const linkTexts = Array.from(doc.querySelectorAll('a, li, td, th, h1, h2, h3, h4, h5, h6'))
+    .map(el => (el.textContent || '').toLowerCase())
+    .join(' ');
+  
+  const combinedText = text + ' ' + linkTexts;
+  
+  const found = [];
+  const missing = [];
+  
+  for (const sec of REQUIRED_SECTIONS) {
+    const exists = sec.patterns.some(p => combinedText.includes(p));
+    if (exists) found.push(sec.key);
+    else missing.push(sec.key);
+  }
+  
+  return { found, missing };
+}
+
+async function analyzeSite(url) {
+  if (!url.startsWith('http')) url = 'https://' + url;
+  
+  log(`🔎 Анализирую: ${url}`, 'info');
+  
+  let mainHtml;
+  try {
+    mainHtml = await fetchHTML(url);
+    log(`  ✓ Главная страница загружена (${mainHtml.length} байт)`, 'ok');
+  } catch (e) {
+    log(`  ✗ Ошибка загрузки главной: ${e.message}`, 'err');
+    return { url, status: 'error', error: 'Не удалось загрузить сайт' };
+  }
+  
+  const svedenUrl = findSvedenLink(mainHtml, url);
+  
+  if (!svedenUrl) {
+    log(`  ✗ Страница "Сведения" не найдена на сайте`, 'err');
+    return { url, status: 'not-found', svedenUrl: null, found: [], missing: REQUIRED_SECTIONS.map(s => s.key) };
+  }
+  
+  log(`  ✓ Найдена страница: ${svedenUrl}`, 'ok');
+  
+  let svedenHtml;
+  try {
+    svedenHtml = await fetchHTML(svedenUrl);
+    log(`  ✓ Страница "Сведения" загружена (${svedenHtml.length} байт)`, 'ok');
+  } catch (e) {
+    log(`  ✗ Ошибка загрузки страницы "Сведения": ${e.message}`, 'err');
+    return { url, status: 'error', svedenUrl, error: 'Не удалось загрузить страницу "Сведения"' };
+  }
+  
+  const { found, missing } = checkSections(svedenHtml);
+  log(`  ✓ Найдено разделов: ${found.length}/13`, found.length >= 10 ? 'ok' : 'info');
+  
+  return {
+    url,
+    status: 'ok',
+    svedenUrl,
+    found,
+    missing,
+    compliance: Math.round((found.length / REQUIRED_SECTIONS.length) * 100)
+  };
+}
+
+async function startAnalysis() {
+  const inputs = document.querySelectorAll('.url-input');
+  const urls = Array.from(inputs).map(i => i.value.trim()).filter(v => v);
+  
+  if (urls.length < 3 || urls.length > 6) {
+    return alert('Пожалуйста, введите от 3 до 6 ссылок.');
+  }
+  
+  const btn = document.getElementById('analyze-btn');
+  btn.disabled = true;
+  btn.textContent = '🔄 Анализируем...';
+  
+  const progress = document.getElementById('progress');
+  progress.classList.remove('hidden');
+  progress.innerHTML = '';
+  document.getElementById('results-section').classList.add('hidden');
+  
+  log('🚀 Начало анализа ' + urls.length + ' сайтов', 'info');
+  
+  if (workingProxies.length === 0) {
+    log('⚠️ Прокси не тестировались, пробуем все доступные...', 'warn');
+  } else {
+    log(`✓ Используем ${workingProxies.length} рабочих прокси`, 'ok');
+  }
+  
+  const results = [];
+  for (let i = 0; i < urls.length; i++) {
+    log(`\n[${i+1}/${urls.length}] Сайт: ${urls[i]}`, 'info');
+    const r = await analyzeSite(urls[i]);
+    results.push(r);
+  }
+  
+  log('\n✅ Анализ завершён!', 'ok');
+  
+  renderResults(results);
+  
+  btn.disabled = false;
+  btn.textContent = '🔍 Анализировать сайты';
+}
+
+function renderResults(results) {
+  const grid = document.getElementById('results-grid');
+  grid.innerHTML = '';
+  
+  const labels = [];
+  const data = [];
+  let totalFound = 0, totalSections = 0, totalSites = 0;
+  
+  results.forEach(r => {
+    const short = r.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    labels.push(short);
+    
+    const card = document.createElement('div');
+    let statusClass = '', badgeClass = '', badgeText = '';
+    
+    if (r.status === 'ok') {
+      statusClass = 'found';
+      badgeClass = 'badge-yes';
+      badgeText = '✅ Страница найдена';
+      data.push(r.compliance);
+      totalFound++;
+      totalSections += r.found.length;
+      totalSites++;
+    } else if (r.status === 'not-found') {
+      statusClass = 'not-found';
+      badgeClass = 'badge-no';
+      badgeText = '❌ Страница «Сведения» не найдена';
+      data.push(0);
+    } else {
+      statusClass = 'error';
+      badgeClass = 'badge-error';
+      badgeText = '⚠️ Ошибка: ' + r.error;
+      data.push(0);
+    }
+    
+    card.className = 'result-card ' + statusClass;
+    
+    let sectionsHtml = '';
+    if (r.status === 'ok') {
+      sectionsHtml = `
+        <p style="margin: 8px 0 4px; font-size: 0.9rem;">
+          Разделов найдено: <b style="color: var(--accent);">${r.found.length} / 13</b>
+        </p>
+        <p style="margin: 0; font-size: 0.9rem;">
+          Соответствие ГОСТу: <b style="color: var(--accent);">${r.compliance}%</b>
+        </p>
+        <div class="compliance-bar">
+          <div class="compliance-fill" style="width: ${r.compliance}%"></div>
+        </div>
+        <details style="margin-top: 10px;">
+          <summary style="cursor: pointer; font-size: 0.85rem; color: var(--accent);">
+            📋 Подробности по разделам
+          </summary>
+          <div class="sections-list">
+            ${r.found.map(s => `<div class="sec-yes">${s}</div>`).join('')}
+            ${r.missing.map(s => `<div class="sec-no">${s}</div>`).join('')}
+          </div>
+        </details>
+        <p style="font-size: 0.8rem; color: #888; margin-top: 8px; word-break: break-all;">
+          🔗 <a href="${r.svedenUrl}" target="_blank" style="color: var(--accent);">Открыть страницу «Сведения»</a>
+        </p>
+      `;
+    }
+    
+    card.innerHTML = `
+      <strong style="font-size: 1rem; word-break: break-all;">${short}</strong><br>
+      <span class="badge ${badgeClass}">${badgeText}</span>
+      ${sectionsHtml}
+    `;
+    grid.appendChild(card);
+  });
+  
+  const avgCompliance = totalSites > 0 ? Math.round(data.reduce((a, b) => a + b, 0) / results.length) : 0;
+  document.getElementById('summary').innerHTML = `
+    <div class="summary-item">
+      <div class="num">${results.length}</div>
+      <div class="label">Сайтов проверено</div>
+    </div>
+    <div class="summary-item">
+      <div class="num">${totalFound}</div>
+      <div class="label">Со страницей «Сведения»</div>
+    </div>
+    <div class="summary-item">
+      <div class="num">${avgCompliance}%</div>
+      <div class="label">Среднее соответствие</div>
+    </div>
+    <div class="summary-item">
+      <div class="num">${totalSections}</div>
+      <div class="label">Разделов найдено</div>
+    </div>
+  `;
+  
+  drawChart(labels, data);
+  document.getElementById('results-section').classList.remove('hidden');
+  document.getElementById('results-section').scrollIntoView({ behavior: 'smooth' });
+}
+
+function drawChart(labels, data) {
+  const ctx = document.getElementById('chart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+  
+  chartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Соответствие требованиям (%)',
+        data: data,
+        backgroundColor: 'rgba(255, 182, 193, 0.7)',
+        borderColor: 'rgba(255, 105, 180, 1)',
+        borderWidth: 2,
+        borderRadius: 10,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: {
+          beginAtZero: true, max: 100,
+          ticks: { color: '#5a4a50' },
+          grid: { color: 'rgba(255, 182, 193, 0.2)' }
+        },
+        x: { ticks: { color: '#5a4a50', font: { size: 11 } } }
+      },
+      plugins: {
+        legend: { labels: { color: '#5a4a50' } }
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>
